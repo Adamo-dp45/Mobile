@@ -46,3 +46,4 @@ On a 2 manières pour développer des applications Android :
 
 
 Claude le principe d'application mobile.. des différenets approches
+Comment gérer le versionnement dans une application mobile

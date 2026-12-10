@@ -118,6 +118,347 @@ petite vue : vuejs en léger
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+Pour construire ton application Flutter en **APK Android**, tu peux utiliser les commandes Flutter suivantes.
+
+### 1. Vérifier que le projet fonctionne
+
+Dans le dossier de ton projet :
+
+```bash
+flutter doctor
+```
+
+Puis :
+
+```bash
+flutter pub get
+```
+
+Et teste l'application :
+
+```bash
+flutter run
+```
+
+### 2. Construire un APK de production
+
+Pour générer un APK optimisé :
+
+```bash
+flutter build apk --release
+```
+
+Flutter va générer le fichier ici :
+
+```text
+build/app/outputs/flutter-apk/app-release.apk
+```
+
+Tu peux ensuite copier cet APK sur un téléphone Android et l'installer.
+
+### 3. Si ton application utilise `API_BASE_URL`
+
+Comme tu avais lancé ton application avec :
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://localhost:8000
+```
+
+il faut également fournir cette variable lors du build :
+
+```bash
+flutter build apk --release --dart-define=API_BASE_URL=http://TON_SERVEUR:8000
+```
+
+⚠️ **Attention :** dans un APK installé sur un téléphone, `localhost` désigne **le téléphone lui-même**, pas ton PC.
+
+Par exemple, pour une API hébergée :
+
+```bash
+flutter build apk --release --dart-define=API_BASE_URL=https://api.monsite.com
+```
+
+### 4. Générer un APK plus léger
+
+Tu peux générer un APK par architecture :
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+Tu obtiendras plusieurs fichiers, par exemple :
+
+```text
+app-armeabi-v7a-release.apk
+app-arm64-v8a-release.apk
+app-x86_64-release.apk
+```
+
+Pour la plupart des téléphones Android modernes, **`arm64-v8a`** est le plus important.
+
+### 5. Pour publier sur Google Play
+
+Pour Google Play, il est généralement préférable de générer un **Android App Bundle (`.aab`)** :
+
+```bash
+flutter build appbundle --release
+```
+
+Le fichier sera normalement :
+
+```text
+build/app/outputs/bundle/release/app-release.aab
+```
+
+### Pour ton application de réservation
+
+Vu que tu développes ton application Flutter de réservation qui communique avec ton backend Symfony, ton workflow de production pourrait être :
+
+```bash
+flutter clean
+flutter pub get
+
+flutter build apk --release \
+  --dart-define=API_BASE_URL=https://api.ton-domaine.com
+```
+
+Puis récupérer :
+
+```text
+build/app/outputs/flutter-apk/app-release.apk
+```
+
+**Pour tester directement sur ton téléphone :** utilise l'APK `release`.
+**Pour publier sur Play Store :** utilise plutôt le `.aab`.
+
+Si tu veux, je peux aussi te montrer **comment configurer proprement Flutter + Symfony pour que l'URL de l'API change automatiquement entre développement, test et production**, ce qui est particulièrement important pour ton application.
+
+
+
+
+
+
+
+
+
+Pourquoi j'ai le warning suivant avec flutter : flutter run --dart-define=API_BASE_URL=http://localhost:8000
+Launching lib\main.dart on sdk gphone16k x86 64 in debug mode...
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by net.rubygrapefruit.platform.internal.NativeLibraryLoader in an unnamed module (file:/C:/Users/adamo/.gradle/wrapper/dists/gradle-9.1.0-all/7wzd0jkjit61aq2p43wpjgij9/gradle-9.1.0/lib/native-platform-0.22-milestone-28.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+
+
+Ce warning **ne vient pas de Flutter**, mais de **Java** (le JDK) utilisé par **Gradle** lors de la compilation de ton application Android.
+
+Le message est :
+
+```text
+WARNING: A restricted method in java.lang.System has been called
+
+java.lang.System::load has been called by
+net.rubygrapefruit.platform.internal.NativeLibraryLoader
+```
+
+## Pourquoi ce warning apparaît ?
+
+À partir des versions récentes de Java (JDK 24 et suivantes), Oracle a commencé à restreindre l'accès à certaines API natives.
+
+Gradle utilise une bibliothèque appelée :
+
+```
+net.rubygrapefruit.platform
+```
+
+qui charge des bibliothèques natives via :
+
+```java
+System.load(...)
+```
+
+Cette pratique est maintenant signalée par Java avec un warning.
+
+Il indique simplement :
+
+> "Aujourd'hui je t'autorise à le faire, mais dans une future version de Java ce sera bloqué si tu n'actives pas explicitement cette fonctionnalité."
+
+Donc :
+
+* ❌ ce n'est pas une erreur Flutter ;
+* ❌ ce n'est pas un problème dans ton code ;
+* ❌ ce n'est pas un problème avec Symfony ou ton backend.
+
+---
+
+## Est-ce grave ?
+
+Non.
+
+Si l'application se lance ensuite :
+
+```
+Launching lib/main.dart...
+Installing build...
+Syncing files...
+```
+
+alors tu peux ignorer ce warning.
+
+---
+
+## Pourquoi toi tu l'as ?
+
+Tu utilises probablement un JDK très récent.
+
+Vérifie avec :
+
+```bash
+java -version
+```
+
+Si tu vois quelque chose comme :
+
+```
+openjdk 25
+```
+
+ou
+
+```
+openjdk 24
+```
+
+alors c'est exactement l'origine du warning.
+
+---
+
+## Que recommande Flutter ?
+
+Flutter recommande actuellement d'utiliser :
+
+* JDK 21 (LTS) ✅
+
+C'est celui qui est le mieux testé avec Android Studio, Gradle et Flutter.
+
+---
+
+## Peut-on supprimer ce warning ?
+
+Oui.
+
+### Solution 1 (recommandée)
+
+Utiliser le JDK 21.
+
+Dans Android Studio :
+
+```
+Settings
+→ Build, Execution, Deployment
+→ Build Tools
+→ Gradle
+→ Gradle JDK
+```
+
+Choisir :
+
+```
+jbr-21
+```
+
+ou
+
+```
+OpenJDK 21
+```
+
+C'est la solution la plus propre.
+
+---
+
+### Solution 2
+
+Attendre une nouvelle version de Gradle.
+
+Le warning vient de :
+
+```
+net.rubygrapefruit.platform
+```
+
+Cette bibliothèque sera mise à jour pour les nouvelles versions de Java.
+
+---
+
+### Solution 3
+
+Ajouter l'option Java :
+
+```
+--enable-native-access=ALL-UNNAMED
+```
+
+Mais ce n'est généralement pas nécessaire pour un projet Flutter, et ce n'est pas la solution privilégiée.
+
+---
+
+## Mon avis pour ton projet
+
+Si ton projet Flutter est récent, je te conseille de vérifier que tu utilises :
+
+* Flutter stable récente
+* Android Gradle Plugin récent
+* Gradle Wrapper récent
+* **JDK 21**
+
+Peux-tu me montrer le résultat des commandes suivantes ?
+
+```bash
+flutter doctor -v
+```
+
+et
+
+```bash
+java -version
+```
+
+Avec ces deux sorties, je pourrai te dire si ton environnement est correctement configuré ou s'il y a un composant à mettre à jour.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 - - 
 ## 6. Gestion d'état à plus grande échelle
 
@@ -2881,3 +3222,111 @@ On a couvert, dans l'ordre, à peu près tout le cycle de vie d'une vraie app Fl
 9. Flavors et déploiement sur les stores
 
 C'est un parcours complet, représentatif de ce qu'on retrouve dans une vraie app Flutter en production. Si tu veux, on peut revenir sur un point précis pour l'approfondir, ou passer à un tout autre sujet (par exemple les animations, ou l'intégration de notifications push).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Pourquoi j'ai l'erreur suivante avec Flutter :
+
+```
+Warning: Flutter support for your project's Gradle version (9.3.1) will soon be dropped. Please upgrade your Gradle version to a version of at least 9.5.0 soon.
+Alternatively, use the flag "--android-skip-build-dependency-validation" to bypass this check.
+
+Potential fix: Your project's gradle version is typically defined in the gradle wrapper file. By default, this can be found at C:\Users\adamo\Documents\Web\Quincaillerie\commercial\android/gradle/wrapper/gradle-wrapper.properties.
+For more information, see https://docs.gradle.org/current/userguide/gradle_wrapper.html.
+
+
+FAILURE: Build failed with an exception.
+
+* Where:
+Build file 'C:\Users\adamo\Documents\Web\Quincaillerie\commercial\android\app\build.gradle.kts' line: 1
+
+* What went wrong:
+An exception occurred applying plugin request [id: 'dev.flutter.flutter-gradle-plugin']
+> Failed to apply plugin 'dev.flutter.flutter-gradle-plugin'.
+   > Error: Your project's Android Gradle Plugin version (Android Gradle Plugin version 9.1.0) is lower than Flutter's minimum supported version of Android Gradle Plugin version 9.1.1. Please upgrade your Android Gradle Plugin version.
+     Alternatively, use the flag "--android-skip-build-dependency-validation" to bypass this check.
+
+     Potential fix: Your project's AGP version is typically defined in the plugins block of the `settings.gradle` file (C:\Users\adamo\Documents\Web\Quincaillerie\commercial\android/settings.gradle), by a plugin with the id of com.android.application.
+     If you don't see a plugins block, your project was likely created with an older template version. In this case it is most likely defined in the top-level build.gradle file (C:\Users\adamo\Documents\Web\Quincaillerie\commercial\android/build.gradle) by the following line in the dependencies block of the buildscript: "classpath 'com.android.tools.build:gradle:<version>'".
+
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 34s
+Running Gradle task 'assembleRelease'...                           94,7s
+Gradle task assembleRelease failed with exit code 1
+```
+
+Règle le
+
+
+
+Les deux versions sont corrigées, le build release tourne (il télécharge Gradle 9.5.0, c'est long la première fois). Je vous dis dès qu'il se termine.
+
+C'est réglé, le build release passe.
+
+**La cause** — deux vérifications de Flutter échouaient, une bloquante et une avertissement :
+
+| Composant | Avant | Après | Minimum Flutter |
+|---|---|---|---|
+| Android Gradle Plugin | 9.1.0 | **9.1.1** | 9.1.1 (bloquant) |
+| Gradle wrapper | 9.3.1 | **9.5.0** | 9.5.0 (avertissement) |
+
+L'AGP et Gradle sont deux choses différentes : Gradle est le moteur de build (`gradle-wrapper.properties`), l'AGP est le plugin Android qui tourne dessus (déclaré dans le bloc `plugins` de `settings.gradle.kts`). Flutter valide les deux séparément, d'où les deux messages.
+
+**Ce que j'ai changé** :
+- [android/gradle/wrapper/gradle-wrapper.properties:5](android/gradle/wrapper/gradle-wrapper.properties:5) → `gradle-9.5.0-all.zip`
+- [android/settings.gradle.kts:22](android/settings.gradle.kts:22) → `com.android.application` version `9.1.1`
+
+Le flag `--android-skip-build-dependency-validation` aurait fait taire le contrôle, mais pas le problème : l'AGP serait resté sous la version que le plugin Gradle de Flutter attend.
+
+Le build a pris ~17 min parce qu'il a téléchargé Gradle 9.5.0 et reconstruit tout le cache ; les suivants seront normaux. Il reste des avertissements non bloquants : des plugins Flutter qui utilisent encore leur propre Kotlin Gradle Plugin au lieu du Built-in Kotlin, et `source/target 8` obsolète en Java. Rien à faire tant que ça compile, mais ça deviendra bloquant dans une version future — dites-moi si vous voulez que je regarde quels plugins sont concernés.
+
+
+
+
+
+
+
+Corrige les avertissements
+
+
+
+
+Build en cours. Je vous fais le point dès qu'il sort.
+
+Build de vérification lancé.
+
+Build propre, plus un seul avertissement dans la sortie de `flutter build` (il ne reste que les lignes d'info sur le tree-shaking des polices, qui ne sont pas des avertissements).
+
+Il y avait quatre avertissements distincts, de natures différentes.
+
+**1. AGP 9.1.1 trop ancien** — Flutter veut ≥ 9.3.1. Monté à **9.5.3** (dernière stable). AGP 9.5.x exige Gradle ≥ 9.6.0, donc le wrapper est passé de 9.5.0 à **9.9.3**. La première tentative a échoué là-dessus, le message de Gradle était explicite.
+
+**2. Kotlin 2.4.10 trop ancien** et **3. `mobile_scanner` applique le Kotlin Gradle Plugin** — les deux avaient la même cause : `android.builtInKotlin=false` dans `android/gradle.properties`. C'est un garde-fou posé par le template Flutter lors de la migration vers AGP 9. Tant qu'il est à `false`, c'est le KGP externe qui compile le Kotlin, d'où la version à surveiller et le plugin qui l'applique.
+
+En le passant à **`true`**, c'est AGP qui compile le Kotlin : plus de version KGP à gérer, et `mobile_scanner` 7.5.0 s'adapte seul — son `build.gradle.kts` teste précisément cette propriété et n'applique le KGP que si elle est à `false`. J'ai donc aussi retiré la déclaration `org.jetbrains.kotlin.android` de `settings.gradle.kts` et le bloc `kotlin { }` de `app/build.gradle.kts`, devenus sans objet. J'ai profité du passage pour mettre `android.newDsl=true`, l'autre garde-fou du template, qu'AGP 9.5 signale maintenant comme déprécié.
+
+**4. `source/target value 8 is obsolete`** — celui-ci vient de `printing` 5.15.1, qui compile encore en Java 8. **Je ne l'ai pas corrigé, je l'ai tu**, et la nuance compte : j'ai essayé de forcer tous les modules en Java 17, et ça casse la compilation de `printing`, dont certaines classes vivent dans le paquet `android.print`. `--release 17` échoue aussi, il masque `android.jar`. La correction réelle appartient au paquet amont. J'ai donc ajouté `-Xlint:-options` **sur ce seul module** dans `android/build.gradle.kts`, ce que javac lui-même recommande — si un jour `printing` monte en Java 11 ou 17, supprimez ces six lignes.
+
+Un avertissement subsiste, qu'AGP émet de son côté sur le même `printing` : il n'apparaît pas dans `flutter build`, seulement en lançant `./gradlew` directement. Le taire demanderait un `android.javaCompile.suppressSourceTargetDeprecationWarning=true` global, qui masquerait aussi le cas où ce serait notre propre code — je l'ai laissé.
+
+Fichiers touchés : [android/gradle/wrapper/gradle-wrapper.properties](android/gradle/wrapper/gradle-wrapper.properties), [android/settings.gradle.kts](android/settings.gradle.kts), [android/gradle.properties](android/gradle.properties), [android/app/build.gradle.kts](android/app/build.gradle.kts), [android/build.gradle.kts](android/build.gradle.kts), [pubspec.lock](pubspec.lock).
+
+Un point à garder en tête : le build a été validé mais **l'APK n'a pas été installé ni testé**. Le passage au Kotlin intégré d'AGP change la chaîne de compilation du scanner de codes-barres — ça compile, mais un essai du scan sur un appareil réel serait prudent avant de diffuser.
